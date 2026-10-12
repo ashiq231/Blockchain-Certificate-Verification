@@ -1,0 +1,5 @@
+Contact: mailto:security@localhost
+Expires: 2027-10-12T06:55:57.750Z
+Preferred-Languages: en, bn
+Canonical: http://localhost:8080/.well-known/security.txt
+Policy: http://localhost:8080/terms

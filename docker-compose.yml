@@ -1,0 +1,75 @@
+# ======================================================================
+#  DIU CertChain — every part runs in its own hardened container.
+#
+#   frontend (gateway)  public, port 8080 — React site + routes /api and /superadmin
+#   admin-panel         internal only, static files, no internet, no secrets
+#   backend             internal only, holds secrets, talks to Supabase/Pinata/chain
+#   chain               internal only, local Ethereum node (anvil) with saved state
+#
+#  If one container is compromised, network isolation and missing secrets
+#  stop the attacker from reaching the others' data.
+# ======================================================================
+name: diu-certchain
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp"]
+
+services:
+  frontend:
+    <<: *hardening
+    build: { context: ./frontend }
+    ports: ["8080:8080"]
+    environment:
+      SUPABASE_URL: https://yhopljgqhutdtdcykfgq.supabase.co
+      SUPABASE_WS_URL: wss://yhopljgqhutdtdcykfgq.supabase.co
+    tmpfs: ["/tmp", "/etc/nginx/conf.d"]
+    depends_on:
+      backend: { condition: service_healthy }
+      admin-panel: { condition: service_started }
+    networks: [edge, app]
+    mem_limit: 128m
+
+  admin-panel:
+    <<: *hardening
+    build: { context: ./admin-panel }
+    networks: [app]
+    mem_limit: 64m
+
+  backend:
+    <<: *hardening
+    build: { context: ./backend }
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      DATA_DIR: /data
+      CHAIN_RPC_URL: ${CHAIN_RPC_URL:-http://chain:8545}
+    volumes: ["backend-data:/data"]
+    depends_on: [chain]
+    networks: [app, chain, egress]
+    mem_limit: 384m
+
+  chain:
+    image: ghcr.io/foundry-rs/foundry:stable
+    restart: unless-stopped
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--port", "8545", "--chain-id", "31337", "--state", "/home/foundry/state/anvil.json", "--state-interval", "15"]
+    user: "0:0"   # writes its state file to the named volume; no capabilities, internal network only
+    volumes: ["chain-state:/home/foundry/state"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    networks: [chain]
+    mem_limit: 256m
+
+networks:
+  edge: {}                       # public side of the gateway
+  app: { internal: true }        # gateway ↔ backend / admin-panel
+  chain: { internal: true }      # backend ↔ blockchain node
+  egress: {}                     # backend → Supabase, Pinata (internet)
+
+volumes:
+  backend-data: {}
+  chain-state: {}
