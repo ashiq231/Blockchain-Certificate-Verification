@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/superadmin/(.*)",
+      "destination": "/superadmin/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/superadmin/index.html"
+    }
+  ]
+}

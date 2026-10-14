@@ -26,14 +26,18 @@ export default function Verify() {
   const [err, setErr] = useState("");
   const [result, setResult] = useState(null);
 
-  useEffect(() => {
-    if (!param) { setResult(null); return; }
-    const label = parseCertId(param);
+  const loadVerify = (targetParam, isQr = false) => {
+    if (!targetParam) { setResult(null); return; }
+    const label = parseCertId(targetParam);
     if (!label) { setErr("Enter a valid Certificate ID, Student ID, or Email."); return; }
     setInput(label);
     setBusy(true); setErr(""); setResult(null);
-    api(`/public/verify/${encodeURIComponent(label)}${qs.get("src") === "qr" ? "?src=qr" : ""}`, { auth: false })
+    api(`/public/verify/${encodeURIComponent(label)}${isQr ? "?src=qr" : ""}`, { auth: false })
       .then(setResult).catch((e) => setErr(e.message)).finally(() => setBusy(false));
+  };
+
+  useEffect(() => {
+    loadVerify(param, qs.get("src") === "qr");
   }, [param]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submitId = (e) => {
@@ -41,7 +45,11 @@ export default function Verify() {
     const val = input.trim();
     if (!val) return setErr("Enter a Certificate ID, Student ID, or Email.");
     const label = parseCertId(val);
-    nav(`/verify/${encodeURIComponent(label)}`);
+    if (encodeURIComponent(label) === param) {
+      loadVerify(label);
+    } else {
+      nav(`/verify/${encodeURIComponent(label)}`);
+    }
   };
 
   const submitFile = async (e) => {
@@ -128,7 +136,7 @@ function Result({ r }) {
         )}
         {!r.published && <Notice title="Details not published">The university has not published the holder's details for this certificate. The blockchain status above is still authoritative.</Notice>}
       </div>
-      <div className="result-body">
+      <div className="result-body" style={r.versions.length <= 1 ? { gridTemplateColumns: "1fr" } : undefined}>
         <div>
           <h3>Certificate</h3>
           <dl className="facts">
@@ -149,39 +157,26 @@ function Result({ r }) {
             </a>
           )}
         </div>
-        <div>
-          <h3>Blockchain record</h3>
-          <dl className="facts">
-            <dt>Network</dt><dd>{r.blockchain.network}</dd>
-            <dt>Transaction</dt><dd className="hash">{r.blockchain.explorer && r.blockchain.txHash
-              ? <a href={`${r.blockchain.explorer}/tx/${r.blockchain.txHash}`} target="_blank" rel="noopener noreferrer">{r.blockchain.txHash}</a>
-              : r.blockchain.txHash || "—"}</dd>
-            <dt>Block</dt><dd className="num">{r.blockchain.blockNumber ?? "—"}</dd>
-            <dt>File fingerprint</dt><dd className="hash">{r.blockchain.fileHash}</dd>
-            <dt>IPFS CID</dt><dd className="hash">{r.blockchain.ipfsCid}</dd>
-            <dt>Issuer address</dt><dd className="hash">{r.blockchain.issuer}</dd>
-          </dl>
-          {r.versions.length > 1 && (
-            <>
-              <h3 style={{ marginTop: 22 }}>Version history</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Version</th><th>Certificate ID</th><th>Status</th><th>Issued</th></tr></thead>
-                  <tbody>
-                    {r.versions.map((v, i) => (
-                      <tr key={v.certNo} style={v.current ? { background: "var(--ink-soft)" } : undefined}>
-                        <td>v{i + 1}</td>
-                        <td>{v.current ? <strong>{v.certificateId}</strong> : <Link to={`/verify/${v.certificateId}`}>{v.certificateId}</Link>}</td>
-                        <td><StatusBadge status={v.status} /></td>
-                        <td>{fmtDate(v.issuedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </div>
+        {r.versions.length > 1 && (
+          <div>
+            <h3>Version history</h3>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Version</th><th>Certificate ID</th><th>Status</th><th>Issued</th></tr></thead>
+                <tbody>
+                  {r.versions.map((v, i) => (
+                    <tr key={v.certNo} style={v.current ? { background: "var(--ink-soft)" } : undefined}>
+                      <td>v{i + 1}</td>
+                      <td>{v.current ? <strong>{v.certificateId}</strong> : <Link to={`/verify/${v.certificateId}`}>{v.certificateId}</Link>}</td>
+                      <td><StatusBadge status={v.status} /></td>
+                      <td>{fmtDate(v.issuedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

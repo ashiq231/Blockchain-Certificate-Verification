@@ -1,0 +1,18 @@
+{
+  "name": "diu-certchain",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DIU CertChain - Blockchain-based Certificate Verification System",
+  "scripts": {
+    "dev": "concurrently -k -p \"[{name}]\" -n \"chain,backend,frontend,admin\" -c \"yellow,cyan,green,magenta\" \"npm run dev:chain\" \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:admin\"",
+    "start": "npm run dev",
+    "dev:chain": "npm --prefix backend/blockchain run node",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:admin": "npm --prefix admin-panel run dev",
+    "install:all": "npm install && npm --prefix backend/blockchain install && npm --prefix backend install && npm --prefix frontend install && npm --prefix admin-panel install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -38,6 +38,27 @@ async function resolveAddress() {
   return address;
 }
 
+async function syncCertificatesIfLocal(contractInstance) {
+  if (!config.CHAIN_AUTO_DEPLOY) return;
+  try {
+    const { db } = await import("./supabase.js");
+    const { data: certs } = await db.from("certificates").select("*").order("cert_no", { ascending: true });
+    if (!certs || certs.length === 0) return;
+    for (const cert of certs) {
+      const curCount = Number(await contractInstance.certificateCount());
+      if (cert.cert_no > curCount) {
+        logger.info({ certNo: cert.cert_no, student: cert.full_name }, "Auto-syncing database certificate to local blockchain…");
+        const prev = cert.previous_cert_no ? BigInt(cert.previous_cert_no) : 0n;
+        const tx = await contractInstance.issueCertificate(cert.full_name, cert.ipfs_cid, cert.file_hash, prev);
+        const receipt = await tx.wait();
+        await db.from("certificates").update({ tx_hash: receipt.hash, block_number: receipt.blockNumber }).eq("id", cert.id);
+      }
+    }
+  } catch (err) {
+    logger.warn({ err: err?.message || err }, "Auto-sync to blockchain skipped");
+  }
+}
+
 export function getContract() {
   if (!contractPromise) {
     contractPromise = (async () => {
@@ -47,6 +68,7 @@ export function getContract() {
         throw new Error(`Backend wallet ${wallet.address} is not an authorised issuer on contract ${address}.`);
       }
       logger.info({ address, issuer: wallet.address, chainId: config.CHAIN_ID }, "Blockchain ready");
+      await syncCertificatesIfLocal(c);
       return c;
     })().catch((e) => {
       contractPromise = undefined; // retry on next call
@@ -82,7 +104,14 @@ function normalize(c) {
 }
 
 export async function readCertificate(no) {
-  const c = normalize(await (await contract()).verifyCertificate(BigInt(no)));
+  const instance = await contract();
+  if (config.CHAIN_AUTO_DEPLOY) {
+    const curCount = Number(await instance.certificateCount());
+    if (no > curCount) {
+      await syncCertificatesIfLocal(instance);
+    }
+  }
+  const c = normalize(await instance.verifyCertificate(BigInt(no)));
   return c.status === "NONE" ? null : c;
 }
 export async function versionHistory(no) {
