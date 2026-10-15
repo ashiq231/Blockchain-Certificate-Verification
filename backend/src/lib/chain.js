@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ethers } from "ethers";
-import { config } from "../config.js";
+import { config, isProd } from "../config.js";
 import { logger } from "./logger.js";
 import { Mutex } from "./mutex.js";
 import { AppError } from "./errors.js";
@@ -39,7 +39,10 @@ async function resolveAddress() {
 }
 
 async function syncCertificatesIfLocal(contractInstance) {
-  if (!config.CHAIN_AUTO_DEPLOY) return;
+  // Only run on local/dev chains. On production use a fixed CONTRACT_ADDRESS
+  // and CHAIN_AUTO_DEPLOY=false — syncing against a real network wastes gas
+  // and could cause irreversible on-chain side-effects.
+  if (!config.CHAIN_AUTO_DEPLOY || isProd) return;
   try {
     const { db } = await import("./supabase.js");
     const { data: certs } = await db.from("certificates").select("*").order("cert_no", { ascending: true });
@@ -52,6 +55,15 @@ async function syncCertificatesIfLocal(contractInstance) {
         const tx = await contractInstance.issueCertificate(cert.full_name, cert.ipfs_cid, cert.file_hash, prev);
         const receipt = await tx.wait();
         await db.from("certificates").update({ tx_hash: receipt.hash, block_number: receipt.blockNumber }).eq("id", cert.id);
+
+        // If this certificate was REVOKED in the database, revoke it on-chain too
+        // so a local chain reset does not silently restore revoked certs to VALID.
+        if (cert.status === "REVOKED") {
+          const reason = cert.revoke_reason || "Revoked (restored from database)";
+          logger.info({ certNo: cert.cert_no }, "Auto-revoking certificate on local blockchain to match database REVOKED status…");
+          const revTx = await contractInstance.revokeCertificate(BigInt(cert.cert_no), reason);
+          await revTx.wait();
+        }
       }
     }
   } catch (err) {
@@ -105,12 +117,11 @@ function normalize(c) {
 
 export async function readCertificate(no) {
   const instance = await contract();
-  if (config.CHAIN_AUTO_DEPLOY) {
-    const curCount = Number(await instance.certificateCount());
-    if (no > curCount) {
-      await syncCertificatesIfLocal(instance);
-    }
-  }
+  // NOTE: syncCertificatesIfLocal is intentionally NOT called here.
+  // Triggering a full DB→chain sync from a read path would allow any
+  // unauthenticated caller to cause a DoS by requesting a large
+  // non-existent certificate ID (e.g. /verify/DIU-9999999).
+  // Sync runs exactly once at startup inside getContract().
   const c = normalize(await instance.verifyCertificate(BigInt(no)));
   return c.status === "NONE" ? null : c;
 }
