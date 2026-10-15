@@ -173,7 +173,7 @@ npm run dev
 docker compose up -d --build
 
 # অ্যাডমিন তৈরি (একবারই করতে হবে)
-docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "StrongPass123!" "Registrar Office"
+docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd Registrar Office"
 ```
 
 ওয়েবসাইট খুলুন: [http://localhost:8080](http://localhost:8080)  
