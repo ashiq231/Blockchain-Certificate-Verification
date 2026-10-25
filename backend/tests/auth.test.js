@@ -84,7 +84,7 @@ async function withAuth({ role = "student", emailConfirmed = true } = {}, fn) {
   };
 
   try {
-    await fn("valid-test-token-for-" + role);
+    await fn("valid-test-token-for-" + role + "-" + Math.random().toString(36).slice(2));
   } finally {
     lib.db.auth.getUser = origAuth;
     lib.db.from = origFrom;
