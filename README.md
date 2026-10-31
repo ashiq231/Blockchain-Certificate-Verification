@@ -172,8 +172,8 @@ npm run dev
 # কন্টেইনার বিল্ড ও ব্যাকগ্রাউন্ডে চালু
 docker compose up -d --build
 
-# অ্যাডমিন তৈরি (একবারই করতে হবে)
-docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "StrongPass123!" "Registrar Office"
+# অ্যাডমিন তৈরি (একবারই করতে হবে - নিজস্ব শক্তিশালী পাসওয়ার্ড দিন)
+docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "<YOUR_STRONG_PASSWORD>" "Registrar Office"
 ```
 
 ওয়েবসাইট খুলুন: [http://localhost:8080](http://localhost:8080)  
@@ -203,16 +203,19 @@ cd admin-panel && npm run dev
 
 ## 🔐 Admin Panel & Credentials
 
-### ডিফল্ট অ্যাডমিন ক্রেডেনশিয়ালস:
-- **Email:** `admin@diu.edu.bd`
-- **Password:** `StrongPass123!`
+### অ্যাডমিন অ্যাকাউন্ট তৈরি:
+সিস্টেমে কোনো ডিফল্ট পাসওয়ার্ড বা প্রি-সেট অ্যাডমিন রাখা হয় না। প্রাথমিক অ্যাডমিন অ্যাকাউন্ট তৈরি করতে নিচের স্ক্রিপ্টটি চালান:
 
-### নতুন অ্যাডমিন তৈরি বা পাসওয়ার্ড রিসেট:
 ```bash
+# Docker ব্যবহার করলে:
+docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "<আপনার_শক্তিশালী_পাসওয়ার্ড>" "Registrar Office"
+
+# অথবা Manual/Local সেটআপে:
 cd backend
-node scripts/create-admin.js admin@diu.edu.bd "YourSecurePassword123!" "Registrar Office"
+node scripts/create-admin.js admin@diu.edu.bd "<আপনার_শক্তিশালী_পাসওয়ার্ড>" "Registrar Office"
 ```
 > *নোট: পাসওয়ার্ড কমপক্ষে ১২ অক্ষরের হতে হবে এবং তাতে বড় হাতের অক্ষর, ছোট হাতের অক্ষর এবং সংখ্যা থাকতে হবে।*
+
 
 ---
 
@@ -248,7 +251,7 @@ npx hardhat test
 - [ ] `VITE_SITE_URL`, `PUBLIC_SITE_URL`, এবং `CORS_ORIGINS`-এ আসল প্রোডাকশন ডোমেন সেট করা।
 - [ ] `backend/.env`-এ আসল Sepolia বা মেইননেট RPC ও ডেপ্লয়ার প্রাইভেট কী যুক্ত করা।
 - [ ] Supabase Service Role Key এবং Pinata JWT সিক্রেট রোটেট করা।
-- [ ] `admin-access.conf`-এ বিশ্ববিদ্যালয় নেটওয়ার্কের জন্য IP Restriction সক্রিয় করা।
+- [x] `admin-access.conf`-এ বিশ্ববিদ্যালয় নেটওয়ার্ক ও অভ্যন্তরীণ সাবনেটের জন্য IP Restriction কনফিগার করা।
 - [ ] অফিসিয়াল DIU লোগো অ্যাসেট যুক্ত করা (`frontend/public/diu-logo.png` এবং `backend/assets/university-logo.png`)।
 
 ---

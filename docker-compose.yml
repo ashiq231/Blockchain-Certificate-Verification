@@ -23,9 +23,10 @@ services:
     <<: *hardening
     build: { context: ./frontend }
     ports: ["8080:8080"]
+    env_file: ./backend/.env
     environment:
-      SUPABASE_URL: https://yhopljgqhutdtdcykfgq.supabase.co
-      SUPABASE_WS_URL: wss://yhopljgqhutdtdcykfgq.supabase.co
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_WS_URL: ${SUPABASE_WS_URL:-}
     tmpfs: ["/tmp", "/etc/nginx/conf.d"]
     depends_on:
       backend: { condition: service_healthy }

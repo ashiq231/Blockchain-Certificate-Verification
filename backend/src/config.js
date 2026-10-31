@@ -50,5 +50,11 @@ if (env.IPFS_MODE === "pinata" && !env.PINATA_JWT) {
   console.error("PINATA_JWT is required when IPFS_MODE=pinata");
   process.exit(1);
 }
+
+const HARDHAT_DEFAULT_DEV_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+if (env.CHAIN_ID !== 31337 && env.ISSUER_PRIVATE_KEY.toLowerCase() === HARDHAT_DEFAULT_DEV_KEY.toLowerCase()) {
+  console.error(`CRITICAL SECURITY ERROR: Cannot use the well-known Hardhat/Anvil public test key on a real network (CHAIN_ID=${env.CHAIN_ID}). Provide a dedicated private wallet key in .env.`);
+  process.exit(1);
+}
 export const config = Object.freeze(env);
 export const isProd = env.NODE_ENV === "production";
