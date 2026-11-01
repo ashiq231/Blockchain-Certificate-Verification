@@ -9,9 +9,11 @@ import { adminWriteLimiter } from "../middleware/rateLimits.js";
 import { approveSchema, rejectSchema, visibilitySchema, revokeSchema, applySchema, uuid } from "../lib/schemas.js";
 import { issueCertificate } from "../services/issuance.js";
 import { notify, audit } from "../services/activity.js";
-import { readCertificate, revokeOnChain, versionHistory, chainInfo } from "../lib/chain.js";
+import { readCertificate, revokeOnChain, versionHistory, chainInfo, listIssuers, addIssuerOnChain, removeIssuerOnChain, reconcileCertificate } from "../lib/chain.js";
 import { getPdf } from "../lib/ipfs.js";
 import { certLabel, parseCertNo, usernameFromEmail } from "../lib/format.js";
+import { logger } from "../lib/logger.js";
+import { AppError } from "../lib/errors.js";
 
 export const adminRouter = Router();
 adminRouter.use(authenticate, requireAdmin);
@@ -178,6 +180,21 @@ adminRouter.get("/certificates/:id", ah(async (req, res) => {
   try {
     onchain = await readCertificate(c.cert_no);
     history = (await versionHistory(c.cert_no)).map((n) => certLabel(n));
+    // Two-way self-healing: reconcile DB if blockchain status differs (e.g. REVOKED or SUPERSEDED)
+    if (onchain && onchain.status !== c.status && onchain.status !== "NONE") {
+      logger.info({ certNo: c.cert_no, from: c.status, to: onchain.status }, "Auto-reconciling certificate status from blockchain to database");
+      const patch = { status: onchain.status };
+      if (onchain.status === "REVOKED") {
+        patch.revoked_at = onchain.revokedAt ? new Date(onchain.revokedAt * 1000).toISOString() : new Date().toISOString();
+        if (onchain.revokeReason) patch.revoke_reason = onchain.revokeReason;
+      }
+      const { error: syncErr } = await db.from("certificates").update(patch).eq("id", c.id);
+      if (!syncErr) {
+        c.status = onchain.status;
+        if (patch.revoked_at) c.revoked_at = patch.revoked_at;
+        if (patch.revoke_reason) c.revoke_reason = patch.revoke_reason;
+      }
+    }
   } catch { /* chain unavailable — still show DB record */ }
   res.json({ certificate: { ...c, certificateId: certLabel(c.cert_no), email: c.profiles?.email, profiles: undefined }, onchain, history });
 }));
@@ -194,12 +211,67 @@ adminRouter.patch("/certificates/:id/visibility", adminWriteLimiter, validate(vi
 
 adminRouter.post("/certificates/:id/revoke", adminWriteLimiter, validate(revokeSchema), ah(async (req, res) => {
   const c = await loadCert(req.params.id);
+
+  // 1. Check current on-chain state first to handle idempotency / race conditions
+  let onchain = null;
+  try {
+    onchain = await readCertificate(c.cert_no);
+  } catch (err) {
+    logger.warn({ err: err?.message, certNo: c.cert_no }, "Could not read on-chain certificate before revoking");
+  }
+
+  // If already revoked on chain, self-heal DB directly
+  if (onchain?.status === "REVOKED") {
+    const patch = {
+      status: "REVOKED",
+      revoked_at: onchain.revokedAt ? new Date(onchain.revokedAt * 1000).toISOString() : new Date().toISOString(),
+      revoke_reason: onchain.revokeReason || req.body.reason,
+    };
+    must(await db.from("certificates").update(patch).eq("id", c.id), "Updating certificate");
+    await audit(req, "CERT_REVOKED_RECONCILED", "certificate", c.cert_no, { reason: req.body.reason, note: "Already revoked on-chain; DB healed" });
+    return res.json({ ok: true, txHash: null, reconciled: true });
+  }
+
   if (c.status !== "VALID") throw conflict("Only valid certificates can be revoked.");
+
+  // 2. Perform on-chain revoke
   const tx = await revokeOnChain(c.cert_no, req.body.reason);
-  must(await db.from("certificates").update({ status: "REVOKED", revoked_at: new Date().toISOString(), revoke_reason: req.body.reason }).eq("id", c.id), "Updating certificate");
+
+  // 3. Update database with retry logic for atomicity guarantee
+  const patch = {
+    status: "REVOKED",
+    revoked_at: new Date().toISOString(),
+    revoke_reason: req.body.reason,
+  };
+
+  let dbSuccess = false;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const res = await db.from("certificates").update(patch).eq("id", c.id);
+    if (!res.error) {
+      dbSuccess = true;
+      break;
+    }
+    lastErr = res.error;
+    logger.warn({ attempt, err: res.error.message, certNo: c.cert_no }, "Database update retry after on-chain revoke");
+    await new Promise((resolve) => setTimeout(resolve, attempt * 150));
+  }
+
+  if (!dbSuccess) {
+    logger.fatal({ err: lastErr, certNo: c.cert_no, txHash: tx.txHash }, "On-chain revoke succeeded but database update failed after retries");
+    throw new AppError(500, `Certificate was revoked on the blockchain (Tx: ${tx.txHash}) but database update failed. Status will auto-reconcile on next view.`);
+  }
+
   await notify(c.user_id, "Certificate revoked", `Your certificate ${certLabel(c.cert_no)} was revoked. Reason: ${req.body.reason}`, "/dashboard/certificate");
   await audit(req, "CERT_REVOKED", "certificate", c.cert_no, { reason: req.body.reason, tx: tx.txHash });
   res.json({ ok: true, txHash: tx.txHash });
+}));
+
+adminRouter.post("/certificates/:id/reconcile", adminWriteLimiter, ah(async (req, res) => {
+  const c = await loadCert(req.params.id);
+  const result = await reconcileCertificate(c.cert_no);
+  await audit(req, "CERT_RECONCILED", "certificate", c.cert_no, result);
+  res.json({ ok: true, ...result });
 }));
 
 adminRouter.get("/certificates/:id/pdf", ah(async (req, res) => {
@@ -207,4 +279,26 @@ adminRouter.get("/certificates/:id/pdf", ah(async (req, res) => {
   const bytes = await getPdf(c.ipfs_cid, c.file_hash);
   res.set({ "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${certLabel(c.cert_no)}.pdf"`, "Cache-Control": "private, no-store" });
   res.send(Buffer.from(bytes));
+}));
+
+// ----------------------------------------------------------------- issuers
+adminRouter.get("/issuers", ah(async (_req, res) => {
+  const data = await listIssuers();
+  res.json(data);
+}));
+
+adminRouter.post("/issuers", adminWriteLimiter, ah(async (req, res) => {
+  const address = String(req.body.address || "").trim();
+  if (!address) throw badRequest("Ethereum wallet address is required.");
+  const tx = await addIssuerOnChain(address);
+  await audit(req, "ISSUER_ADDED", "blockchain", tx.address, { txHash: tx.txHash });
+  res.json({ ok: true, ...tx });
+}));
+
+adminRouter.delete("/issuers/:address", adminWriteLimiter, ah(async (req, res) => {
+  const address = String(req.params.address || "").trim();
+  if (!address) throw badRequest("Ethereum wallet address is required.");
+  const tx = await removeIssuerOnChain(address);
+  await audit(req, "ISSUER_REMOVED", "blockchain", tx.address, { txHash: tx.txHash });
+  res.json({ ok: true, ...tx });
 }));

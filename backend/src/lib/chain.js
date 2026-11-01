@@ -164,9 +164,138 @@ export async function issueOnChain({ studentName, ipfsCID, fileHash, previous = 
 export async function revokeOnChain(no, reason) {
   return writeLock.run(async () => {
     const c = await contract();
+    try {
+      const existing = await readCertificate(no);
+      if (existing && existing.status === "REVOKED") {
+        logger.warn({ certNo: no }, "Certificate is already revoked on-chain; skipping redundant transaction");
+        return { txHash: null, blockNumber: null, gasUsed: 0, alreadyRevoked: true };
+      }
+    } catch { /* proceed to attempt transaction */ }
+
     const tx = await c.revokeCertificate(BigInt(no), reason);
     const receipt = await tx.wait();
-    return { txHash: receipt.hash, blockNumber: receipt.blockNumber, gasUsed: Number(receipt.gasUsed) };
+    return { txHash: receipt.hash, blockNumber: receipt.blockNumber, gasUsed: Number(receipt.gasUsed), alreadyRevoked: false };
+  });
+}
+
+export async function reconcileCertificate(no) {
+  const onchain = await readCertificate(no);
+  if (!onchain) {
+    return { reconciled: false, reason: "Certificate does not exist on blockchain" };
+  }
+
+  const { db } = await import("./supabase.js");
+  const { data: cert } = await db.from("certificates").select("*").eq("cert_no", no).maybeSingle();
+  if (!cert) {
+    return { reconciled: false, reason: "Certificate does not exist in database" };
+  }
+
+  if (cert.status === onchain.status) {
+    return { reconciled: false, status: cert.status };
+  }
+
+  const patch = { status: onchain.status };
+  if (onchain.status === "REVOKED") {
+    patch.revoked_at = onchain.revokedAt ? new Date(onchain.revokedAt * 1000).toISOString() : new Date().toISOString();
+    if (onchain.revokeReason) patch.revoke_reason = onchain.revokeReason;
+  }
+
+  const { error } = await db.from("certificates").update(patch).eq("id", cert.id);
+  if (error) {
+    logger.error({ err: error, certNo: no }, "Failed to update DB during certificate reconciliation");
+    throw new AppError(500, `Failed to update DB: ${error.message}`);
+  }
+
+  logger.info({ certNo: no, from: cert.status, to: onchain.status }, "Successfully reconciled certificate status from blockchain");
+  return { reconciled: true, oldStatus: cert.status, newStatus: onchain.status, txHash: cert.tx_hash };
+}
+
+export async function listIssuers() {
+  const c = await contract();
+  const owner = await c.owner();
+
+  const candidateAddresses = new Set([owner.toLowerCase(), wallet.address.toLowerCase()]);
+  try {
+    const addEvents = await c.queryFilter(c.filters.IssuerAdded(), 0, "latest");
+    for (const e of addEvents) {
+      if (e.args && e.args[0]) {
+        candidateAddresses.add(String(e.args[0]).toLowerCase());
+      }
+    }
+  } catch (err) {
+    logger.warn({ err: err?.message || err }, "Could not query IssuerAdded events");
+  }
+
+  const issuers = [];
+  for (const addr of candidateAddresses) {
+    try {
+      const isAuth = await c.authorizedIssuers(addr);
+      if (isAuth) {
+        issuers.push({
+          address: ethers.getAddress(addr),
+          isOwner: addr.toLowerCase() === owner.toLowerCase(),
+          isBackend: addr.toLowerCase() === wallet.address.toLowerCase(),
+          status: "ACTIVE",
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    contract: await c.getAddress(),
+    owner: ethers.getAddress(owner),
+    backendIssuer: ethers.getAddress(wallet.address),
+    issuers,
+  };
+}
+
+export async function addIssuerOnChain(issuerAddress) {
+  if (!ethers.isAddress(issuerAddress)) {
+    throw new AppError(400, "Invalid Ethereum address format");
+  }
+  const cleanAddr = ethers.getAddress(issuerAddress);
+  return writeLock.run(async () => {
+    const c = await contract();
+    const isAuth = await c.authorizedIssuers(cleanAddr);
+    if (isAuth) {
+      throw new AppError(409, "Address is already an authorized issuer");
+    }
+    const tx = await c.addIssuer(cleanAddr);
+    const receipt = await tx.wait();
+    return {
+      address: cleanAddr,
+      txHash: receipt.hash,
+      blockNumber: receipt.blockNumber,
+      gasUsed: Number(receipt.gasUsed),
+    };
+  });
+}
+
+export async function removeIssuerOnChain(issuerAddress) {
+  if (!ethers.isAddress(issuerAddress)) {
+    throw new AppError(400, "Invalid Ethereum address format");
+  }
+  const cleanAddr = ethers.getAddress(issuerAddress);
+  return writeLock.run(async () => {
+    const c = await contract();
+    const owner = await c.owner();
+    if (cleanAddr.toLowerCase() === owner.toLowerCase()) {
+      throw new AppError(400, "Cannot remove the contract owner as an issuer");
+    }
+    const isAuth = await c.authorizedIssuers(cleanAddr);
+    if (!isAuth) {
+      throw new AppError(409, "Address is not an authorized issuer");
+    }
+    const tx = await c.removeIssuer(cleanAddr);
+    const receipt = await tx.wait();
+    return {
+      address: cleanAddr,
+      txHash: receipt.hash,
+      blockNumber: receipt.blockNumber,
+      gasUsed: Number(receipt.gasUsed),
+    };
   });
 }
 

@@ -393,4 +393,77 @@ describe("Admin Routes", () => {
       }
     });
   });
+
+  describe("POST /api/admin/certificates/:id/reconcile", () => {
+    test("reconciles certificate state from blockchain", async () => {
+      const cleanup = setupAdminMocks({
+        certificate: {
+          id: "cert-uuid-1",
+          cert_no: 1,
+          status: "VALID",
+          profiles: { email: "alice@diu.edu.bd" },
+        },
+      });
+      try {
+        const res = await request(app)
+          .post("/api/admin/certificates/DIU-000001/reconcile")
+          .set("Authorization", `Bearer ${token()}`);
+
+        assert.equal(res.status, 200);
+        assert.equal(res.body.ok, true);
+        assert.equal(res.body.reconciled, true);
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
+  describe("Authorized Issuers Management", () => {
+    test("GET /api/admin/issuers lists issuers", async () => {
+      const cleanup = setupAdminMocks();
+      try {
+        const res = await request(app)
+          .get("/api/admin/issuers")
+          .set("Authorization", `Bearer ${token()}`);
+
+        assert.equal(res.status, 200);
+        assert.ok(Array.isArray(res.body.issuers));
+        assert.equal(res.body.issuers.length, 1);
+        assert.equal(res.body.issuers[0].status, "ACTIVE");
+      } finally {
+        cleanup();
+      }
+    });
+
+    test("POST /api/admin/issuers adds a new issuer", async () => {
+      const cleanup = setupAdminMocks();
+      try {
+        const res = await request(app)
+          .post("/api/admin/issuers")
+          .set("Authorization", `Bearer ${token()}`)
+          .send({ address: "0x3333333333333333333333333333333333333333" });
+
+        assert.equal(res.status, 200);
+        assert.equal(res.body.ok, true);
+        assert.equal(res.body.address, "0x3333333333333333333333333333333333333333");
+      } finally {
+        cleanup();
+      }
+    });
+
+    test("DELETE /api/admin/issuers/:address removes an issuer", async () => {
+      const cleanup = setupAdminMocks();
+      try {
+        const res = await request(app)
+          .delete("/api/admin/issuers/0x3333333333333333333333333333333333333333")
+          .set("Authorization", `Bearer ${token()}`);
+
+        assert.equal(res.status, 200);
+        assert.equal(res.body.ok, true);
+      } finally {
+        cleanup();
+      }
+    });
+  });
 });
+

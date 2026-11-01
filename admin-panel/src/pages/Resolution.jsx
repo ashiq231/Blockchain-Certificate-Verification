@@ -92,13 +92,23 @@ function CertDrawer({ id, onClose, onChanged }) {
   const revoke = async () => {
     if (reason.trim().length < 5) return setMsg({ type: "error", text: "Give a reason (at least 5 characters). It is stored on the blockchain." });
     try {
-      await api(`/admin/certificates/${id}/revoke`, { method: "POST", body: { reason: reason.trim() } });
-      setMsg({ type: "ok", text: "Certificate revoked on the blockchain." });
+      const res = await api(`/admin/certificates/${id}/revoke`, { method: "POST", body: { reason: reason.trim() } });
+      setMsg({ type: "ok", text: res.reconciled ? "State synchronized: Certificate confirmed REVOKED on blockchain." : "Certificate revoked on the blockchain." });
       setRevoking(false); load(); onChanged();
     } catch (e) { setMsg({ type: "error", text: e.message }); }
   };
 
+  const reconcile = async () => {
+    try {
+      const res = await api(`/admin/certificates/${id}/reconcile`, { method: "POST" });
+      setMsg({ type: "ok", text: res.reconciled ? `Reconciled: Status updated to ${res.newStatus}.` : "Database is already in sync with blockchain." });
+      load(); onChanged();
+    } catch (e) { setMsg({ type: "error", text: e.message }); }
+  };
+
   const c = d?.certificate;
+  const isMismatched = d?.onchain && c && c.status !== d.onchain.status && d.onchain.status !== "NONE";
+
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
@@ -110,6 +120,17 @@ function CertDrawer({ id, onClose, onChanged }) {
         </div>
         <div className="drawer-body stack">
           {msg && <Notice type={msg.type}>{msg.text}</Notice>}
+          {isMismatched && (
+            <div className="panel stack" style={{ border: "1px solid #eab308", background: "rgba(234, 179, 8, 0.1)", padding: 14, borderRadius: 8 }}>
+              <strong style={{ color: "#ca8a04" }}>⚠️ State Mismatch Detected</strong>
+              <p className="small">
+                Database indicates <strong>{c.status}</strong>, but the blockchain contract status is <strong>{d.onchain.status}</strong>.
+              </p>
+              <button className="btn btn-sm btn-primary" onClick={reconcile}>
+                Reconcile & Heal Database State
+              </button>
+            </div>
+          )}
           {c && (
             <>
               {url && <div className="cert-frame"><iframe title="Certificate" src={url} style={{ height: 330 }} /></div>}
@@ -128,7 +149,7 @@ function CertDrawer({ id, onClose, onChanged }) {
                 <dt>IPFS CID</dt><dd className="hash">{c.ipfs_cid}</dd>
                 {c.revoke_reason && <><dt>Revoked</dt><dd>{fmtDate(c.revoked_at, true)} — {c.revoke_reason}</dd></>}
               </dl>
-              {c.status === "VALID" && (revoking ? (
+              {(c.status === "VALID" || (d.onchain && d.onchain.status === "VALID")) && (revoking ? (
                 <div className="panel stack">
                   <div className="field"><label htmlFor="rr">Reason for revoking (public, stored on-chain)</label><input id="rr" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></div>
                   <div className="row"><button className="btn btn-danger" onClick={revoke}>Revoke permanently</button><button className="btn btn-quiet" onClick={() => setRevoking(false)}>Cancel</button></div>

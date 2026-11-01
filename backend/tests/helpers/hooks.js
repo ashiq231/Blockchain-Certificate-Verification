@@ -52,6 +52,10 @@ const __e = {
   issueOnChain:      async () => ({ certNo: 1, txHash: "0xtx", blockNumber: 1, gasUsed: 21000, timestamp: 0 }),
   revokeOnChain:     async () => ({ txHash: "0xrx", blockNumber: 2, gasUsed: 21000 }),
   nextCertificateNo: async () => 1,
+  reconcileCertificate: async () => ({ reconciled: true, oldStatus: "VALID", newStatus: "REVOKED" }),
+  listIssuers:       async () => ({ contract: "0x1111111111111111111111111111111111111111", owner: "0x2222222222222222222222222222222222222222", backendIssuer: "0x2222222222222222222222222222222222222222", issuers: [{ address: "0x2222222222222222222222222222222222222222", isOwner: true, isBackend: true, status: "ACTIVE" }] }),
+  addIssuerOnChain:  async (addr) => ({ address: addr, txHash: "0xadd", blockNumber: 3, gasUsed: 25000 }),
+  removeIssuerOnChain: async (addr) => ({ address: addr, txHash: "0xrem", blockNumber: 4, gasUsed: 25000 }),
 };
 globalThis.__TEST_STUBS_CACHE__ ??= {};
 globalThis.__TEST_STUBS_CACHE__[${JSON.stringify(cleanPath)}] = __e;
@@ -66,6 +70,10 @@ export const chainInfo = (...a) => __e.chainInfo(...a);
 export const issueOnChain = (...a) => __e.issueOnChain(...a);
 export const revokeOnChain = (...a) => __e.revokeOnChain(...a);
 export const nextCertificateNo = (...a) => __e.nextCertificateNo(...a);
+export const reconcileCertificate = (...a) => __e.reconcileCertificate(...a);
+export const listIssuers = (...a) => __e.listIssuers(...a);
+export const addIssuerOnChain = (...a) => __e.addIssuerOnChain(...a);
+export const removeIssuerOnChain = (...a) => __e.removeIssuerOnChain(...a);
 `,
 
   supabase: (cleanPath) => `
