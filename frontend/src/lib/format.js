@@ -28,7 +28,7 @@ export async function sha256File(file) {
 // Client-side checks mirror the backend rules (the backend re-validates everything).
 export const rules = {
   fullName: (v) => (/^[A-Za-z][A-Za-z .'-]*[A-Za-z.]$/.test(v.trim()) && v.trim().length >= 3 ? "" : "Use English letters as on your university records."),
-  studentId: (v) => (/^\d{3}-\d{2}-\d{3,5}$/.test(v.trim()) ? "" : "Student ID must look like 221-15-1234."),
+  studentId: (v) => (/^(\d{3}-\d{2}-\d{3,5}|\d{16})$/.test(v.trim()) ? "" : "Student ID must look like 221-15-1234."),
   cgpa: (v) => {
     const n = Number(v);
     if (v === "" || Number.isNaN(n)) return "Enter your CGPA, for example 3.75.";
