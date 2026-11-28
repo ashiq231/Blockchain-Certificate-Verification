@@ -2,6 +2,10 @@
   "name": "diu-certchain",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "description": "DIU CertChain - Blockchain-based Certificate Verification System",
   "scripts": {
     "dev": "concurrently -k -p \"[{name}]\" -n \"chain,backend,frontend,admin\" -c \"yellow,cyan,green,magenta\" \"npm run dev:chain\" \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:admin\"",
@@ -10,7 +14,9 @@
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:admin": "npm --prefix admin-panel run dev",
-    "install:all": "npm install && npm --prefix backend/blockchain install && npm --prefix backend install && npm --prefix frontend install && npm --prefix admin-panel install"
+    "install:all": "npm install && npm --prefix backend/blockchain install && npm --prefix backend install && npm --prefix frontend install && npm --prefix admin-panel install",
+    "install:vercel": "npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm ci --prefix admin-panel --include=dev",
+    "build:vercel": "npm run build --prefix frontend && npm run build --prefix admin-panel && node scripts/merge-admin.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
