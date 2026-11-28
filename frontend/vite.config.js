@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "https://blockchain-certificate-verification-gray.vercel.app",
+      "/api": "https://blockchain-certificate-verification-2rma.onrender.com",
       "/superadmin": "http://localhost:5174",
     },
   },
