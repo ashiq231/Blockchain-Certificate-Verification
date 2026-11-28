@@ -5,7 +5,7 @@ import { db, must } from "../lib/supabase.js";
 import { ah, notFound, badRequest } from "../lib/errors.js";
 import { readCertificate, versionHistory, findByHash, chainInfo } from "../lib/chain.js";
 import { getPdf } from "../lib/ipfs.js";
-import { certLabel, parseCertNo, maskStudentId, majorText } from "../lib/format.js";
+import { certLabel, parseCertNo, majorText } from "../lib/format.js";
 import { listDepartments } from "../services/departments.js";
 import { verifyLimiter } from "../middleware/rateLimits.js";
 import { validate } from "../middleware/validate.js";
@@ -57,7 +57,7 @@ async function buildResult(certNo) {
     published: visible,
     holder: visible && row ? {
       fullName: row.full_name,
-      studentId: maskStudentId(row.student_id),
+      studentId: row.student_id,
       degree: row.degree,
       department: row.department_name,
       faculty: row.faculty,

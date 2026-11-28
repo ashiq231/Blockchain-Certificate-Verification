@@ -38,6 +38,7 @@ function setupAdminMocks({
   certificate = null,
   certificatesList = [],
   certificateRequests = [],
+  auditLogs = [],
 } = {}) {
   if (!dbKey) return () => {};
   const lib = S[dbKey];
@@ -142,6 +143,18 @@ function setupAdminMocks({
           }),
         }),
       };
+    }
+
+    if (table === "audit_logs") {
+      const chain = {
+        select: () => chain,
+        order: () => chain,
+        eq: () => chain,
+        or: () => chain,
+        range: async () => ({ data: auditLogs, count: auditLogs.length, error: null }),
+        insert: async () => ({ error: null }),
+      };
+      return chain;
     }
 
     if (table === "verification_logs" || table === "notifications" || table === "activity_logs") {
@@ -460,6 +473,37 @@ describe("Admin Routes", () => {
 
         assert.equal(res.status, 200);
         assert.equal(res.body.ok, true);
+      } finally {
+        cleanup();
+      }
+    });
+  });
+
+  describe("Audit Trail", () => {
+    test("GET /api/admin/audit-logs returns paginated audit logs", async () => {
+      const mockLog = {
+        id: 101,
+        actor_id: "admin-uuid-001",
+        action: "REQUEST_APPROVED",
+        entity: "certificate_request",
+        entity_id: "req-uuid-1",
+        details: { cert_no: 4, tx: "0xabc123" },
+        ip: "127.0.0.1",
+        created_at: new Date().toISOString(),
+        profiles: { email: "admin@diu.edu.bd", full_name: "Admin User", role: "admin" },
+      };
+      const cleanup = setupAdminMocks({ auditLogs: [mockLog] });
+      try {
+        const res = await request(app)
+          .get("/api/admin/audit-logs?action=REQUEST_APPROVED&limit=25&offset=0")
+          .set("Authorization", `Bearer ${token()}`);
+
+        assert.equal(res.status, 200);
+        assert.equal(res.body.total, 1);
+        assert.equal(res.body.logs.length, 1);
+        assert.equal(res.body.logs[0].action, "REQUEST_APPROVED");
+        assert.equal(res.body.logs[0].entityId, "req-uuid-1");
+        assert.equal(res.body.logs[0].actor.email, "admin@diu.edu.bd");
       } finally {
         cleanup();
       }

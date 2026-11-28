@@ -52,7 +52,8 @@ async function syncCertificatesIfLocal(contractInstance) {
       if (cert.cert_no > curCount) {
         logger.info({ certNo: cert.cert_no, student: cert.full_name }, "Auto-syncing database certificate to local blockchain…");
         const prev = cert.previous_cert_no ? BigInt(cert.previous_cert_no) : 0n;
-        const tx = await contractInstance.issueCertificate(cert.full_name, cert.ipfs_cid, cert.file_hash, prev);
+        const issueNonce = await wallet.getNonce("latest");
+        const tx = await contractInstance.issueCertificate(cert.full_name, cert.ipfs_cid, cert.file_hash, prev, { nonce: issueNonce });
         const receipt = await tx.wait();
         await db.from("certificates").update({ tx_hash: receipt.hash, block_number: receipt.blockNumber }).eq("id", cert.id);
 
@@ -61,7 +62,8 @@ async function syncCertificatesIfLocal(contractInstance) {
         if (cert.status === "REVOKED") {
           const reason = cert.revoke_reason || "Revoked (restored from database)";
           logger.info({ certNo: cert.cert_no }, "Auto-revoking certificate on local blockchain to match database REVOKED status…");
-          const revTx = await contractInstance.revokeCertificate(BigInt(cert.cert_no), reason);
+          const revNonce = await wallet.getNonce("latest");
+          const revTx = await contractInstance.revokeCertificate(BigInt(cert.cert_no), reason, { nonce: revNonce });
           await revTx.wait();
         }
       }
@@ -172,7 +174,8 @@ export async function revokeOnChain(no, reason) {
       }
     } catch { /* proceed to attempt transaction */ }
 
-    const tx = await c.revokeCertificate(BigInt(no), reason);
+    const nonce = await wallet.getNonce("latest");
+    const tx = await c.revokeCertificate(BigInt(no), reason, { nonce });
     const receipt = await tx.wait();
     return { txHash: receipt.hash, blockNumber: receipt.blockNumber, gasUsed: Number(receipt.gasUsed), alreadyRevoked: false };
   });

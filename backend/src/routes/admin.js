@@ -302,3 +302,65 @@ adminRouter.delete("/issuers/:address", adminWriteLimiter, ah(async (req, res) =
   await audit(req, "ISSUER_REMOVED", "blockchain", tx.address, { txHash: tx.txHash });
   res.json({ ok: true, ...tx });
 }));
+
+// ---------------------------------------------------------------- audit logs
+adminRouter.get("/audit-logs", ah(async (req, res) => {
+  const action = String(req.query.action || "").trim().slice(0, 64);
+  const entity = String(req.query.entity || "").trim().slice(0, 64);
+  const q = String(req.query.q || "").trim().slice(0, 120);
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+  const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+
+  let actorIds = null;
+  const term = q.replace(/[%_,()*]/g, "");
+  if (term) {
+    const users = must(
+      await db.from("profiles").select("id").or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(50),
+      "Searching actors"
+    );
+    actorIds = users.map((u) => u.id);
+  }
+
+  let query = db
+    .from("audit_logs")
+    .select("id, actor_id, action, entity, entity_id, details, ip, created_at, profiles!audit_logs_actor_id_fkey(email, full_name, role)", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+
+  if (action && action !== "ALL") query = query.eq("action", action);
+  if (entity && entity !== "ALL") query = query.eq("entity", entity);
+
+  if (term) {
+    const filters = [
+      `action.ilike.%${term}%`,
+      `entity.ilike.%${term}%`,
+      `entity_id.ilike.%${term}%`,
+      `ip.ilike.%${term}%`,
+    ];
+    if (actorIds && actorIds.length > 0) {
+      filters.push(`actor_id.in.(${actorIds.join(",")})`);
+    }
+    query = query.or(filters.join(","));
+  }
+
+  const { data: rows, count, error } = await query.range(offset, offset + limit - 1);
+  if (error) must({ error }, "Loading audit logs");
+
+  res.json({
+    logs: (rows || []).map((l) => ({
+      id: l.id,
+      action: l.action,
+      entity: l.entity,
+      entityId: l.entity_id,
+      details: l.details || {},
+      ip: l.ip,
+      createdAt: l.created_at,
+      actor: l.profiles
+        ? { id: l.actor_id, email: l.profiles.email, fullName: l.profiles.full_name, role: l.profiles.role }
+        : null,
+    })),
+    total: count || 0,
+    limit,
+    offset,
+  });
+}));

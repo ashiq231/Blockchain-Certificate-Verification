@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { LayoutDashboard, Inbox, FilePlus2, FilePen, SearchCheck, ShieldCheck, LogOut } from "lucide-react";
+import { LayoutDashboard, Inbox, FilePlus2, FilePen, SearchCheck, ShieldCheck, History, LogOut } from "lucide-react";
 import { useAdmin } from "./lib/AdminAuth.jsx";
 import { api } from "./lib/api.js";
 import Logo from "./components/Logo.jsx";
@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Requests from "./pages/Requests.jsx";
 import Resolution from "./pages/Resolution.jsx";
 import Issuers from "./pages/Issuers.jsx";
+import AuditLogs from "./pages/AuditLogs.jsx";
 
 export default function App() {
   const { loading, admin } = useAdmin();
@@ -41,6 +42,7 @@ function Shell() {
             <Route path="/requests/modify" element={<Requests type="MODIFY" onChange={refreshCounts} />} />
             <Route path="/resolution" element={<Resolution />} />
             <Route path="/issuers" element={<Issuers />} />
+            <Route path="/audit-logs" element={<AuditLogs />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
@@ -51,8 +53,9 @@ function Shell() {
             <NavLink to="/requests/new"><FilePlus2 size={17} /> New requests {counts.pendingNew > 0 && <span className="count">{counts.pendingNew}</span>}</NavLink>
             <NavLink to="/requests/modify"><FilePen size={17} /> Modify requests {counts.pendingModify > 0 && <span className="count">{counts.pendingModify}</span>}</NavLink>
           </div>
-          <NavLink to="/resolution"><SearchCheck size={18} /> Resolution</NavLink>
+          <NavLink to="/resolution"><SearchCheck size={18} /> Revocation</NavLink>
           <NavLink to="/issuers"><ShieldCheck size={18} /> Issuers</NavLink>
+          <NavLink to="/audit-logs"><History size={18} /> Audit trail</NavLink>
         </nav>
       </div>
     </>

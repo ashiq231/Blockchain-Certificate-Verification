@@ -51,22 +51,22 @@ export default function Certificate() {
   }
 
   const c = state.certificate;
-  const file = `${c.certificateId}.pdf`;
+  const file = `${c.studentId}.pdf`;
   return (
     <>
       <div className="page-head">
-        <div><h1>Your certificate</h1><p>{c.certificateId} · issued {fmtDate(c.issuedAt)}</p></div>
+        <div><h1>Your certificate</h1><p>Issued {fmtDate(c.issuedAt)}</p></div>
         <div className="row">
           <button className="btn btn-quiet" onClick={() => setFull(true)} disabled={!url}><Maximize2 size={17} /> Full screen</button>
           <button className="btn" onClick={() => saveFile(url, file)} disabled={!url}><Download size={17} /> Download PDF</button>
         </div>
       </div>
-      <div className="cert-frame">{url ? <iframe title={`Certificate ${c.certificateId}`} src={url} /> : <p className="empty">Loading the certificate file…</p>}</div>
+      <div className="cert-frame">{url ? <iframe title={`Certificate for ${c.studentId}`} src={url} /> : <p className="empty">Loading the certificate file…</p>}</div>
       {url && <p className="small muted" style={{ marginTop: 8 }}>Certificate not showing on your phone? <a href={url} target="_blank" rel="noopener noreferrer">Open the PDF</a></p>}
       <div className="panel" style={{ marginTop: 20 }}>
         <div className="panel-head">
           <h3>Details</h3>
-          <div className="row"><StatusBadge status={c.status} /><Link className="small" to={`/verify/${c.certificateId}`}><ShieldCheck size={15} /> Public verification page</Link></div>
+          <div className="row"><StatusBadge status={c.status} /><Link className="small" to={`/verify/${c.studentId}`}><ShieldCheck size={15} /> Public verification page</Link></div>
         </div>
         <dl className="facts">
           <dt>Name</dt><dd>{c.fullName}</dd>
@@ -75,15 +75,13 @@ export default function Certificate() {
           <dt>Department</dt><dd>{c.department}</dd>
           <dt>Major</dt><dd>{c.major}</dd>
           <dt>CGPA</dt><dd className="num">{c.cgpa} / 4.00</dd>
-          {c.previousCertificateId && <><dt>Replaces</dt><dd>{c.previousCertificateId}</dd></>}
-          <dt>Transaction</dt><dd className="hash">{c.txHash}</dd>
-          <dt>IPFS CID</dt><dd className="hash">{c.ipfsCid}</dd>
+          <dt>Issued</dt><dd>{fmtDate(c.issuedAt)}</dd>
         </dl>
       </div>
       {full && (
         <div className="fullscreen" role="dialog" aria-modal="true" aria-label="Certificate full screen">
           <div className="fullscreen-bar">
-            <strong>{c.certificateId}</strong>
+            <strong>{c.studentId}</strong>
             <span className="spacer" />
             <button className="btn btn-sm btn-seal" onClick={() => saveFile(url, file)}><Download size={15} /> Download PDF</button>
             <button className="btn btn-sm btn-quiet" style={{ color: "#fff", borderColor: "#5b6b92" }} onClick={() => setFull(false)} autoFocus><X size={15} /> Close</button>

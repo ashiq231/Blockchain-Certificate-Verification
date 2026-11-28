@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Check, X, ArrowRight, AlertTriangle, Search, FileText } from "lucide-react";
+import { Check, X, ArrowRight, AlertTriangle, Search, FileText, Maximize2 } from "lucide-react";
 import Seo from "../components/Seo.jsx";
 import Notice from "../components/Notice.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
@@ -29,7 +29,7 @@ export default function Verify() {
   const loadVerify = (targetParam, isQr = false) => {
     if (!targetParam) { setResult(null); return; }
     const label = parseCertId(targetParam);
-    if (!label) { setErr("Enter a valid Certificate ID, Student ID, or Email."); return; }
+    if (!label) { setErr("Enter a valid Student ID or Email."); return; }
     setInput(label);
     setBusy(true); setErr(""); setResult(null);
     api(`/public/verify/${encodeURIComponent(label)}${isQr ? "?src=qr" : ""}`, { auth: false })
@@ -43,7 +43,7 @@ export default function Verify() {
   const submitId = (e) => {
     e.preventDefault();
     const val = input.trim();
-    if (!val) return setErr("Enter a Certificate ID, Student ID, or Email.");
+    if (!val) return setErr("Enter a Student ID or Email.");
     const label = parseCertId(val);
     if (encodeURIComponent(label) === param) {
       loadVerify(label);
@@ -77,13 +77,13 @@ export default function Verify() {
 
       <div className="panel">
         <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "id"} onClick={() => setTab("id")}>Certificate / Student ID / Email</button>
+          <button role="tab" aria-selected={tab === "id"} onClick={() => setTab("id")}>Student ID / Email</button>
           <button role="tab" aria-selected={tab === "file"} onClick={() => setTab("file")}>Upload PDF</button>
         </div>
         {tab === "id" ? (
           <form className="verify-input" onSubmit={submitId} style={{ marginTop: 0 }}>
-            <label htmlFor="vid" className="sr-only">Certificate ID, Student ID, or Email</label>
-            <input id="vid" type="text" placeholder="DIU-000124, Student ID or Email" value={input} autoComplete="off" onChange={(e) => { setInput(e.target.value); setErr(""); }} />
+            <label htmlFor="vid" className="sr-only">Student ID or Email</label>
+            <input id="vid" type="text" placeholder="Student ID or Email" value={input} autoComplete="off" onChange={(e) => { setInput(e.target.value); setErr(""); }} />
             <button className="btn btn-lg" disabled={busy}><Search size={18} /> {busy ? "Checking…" : "Verify"}</button>
           </form>
         ) : (
@@ -116,13 +116,16 @@ function Result({ r }) {
         <div className="result-body" style={{ display: "block" }}>
           {r.byFile
             ? <p>The fingerprint of this file does not match any issued certificate. The file may have been edited, or it was not issued through DIU CertChain.</p>
-            : <p>Check that you typed the ID exactly as printed, for example <strong>DIU-000124</strong>.</p>}
+            : <p>Check that you typed the Student ID or Email correctly, for example <strong>221-15-1234</strong>.</p>}
           {r.hash && <p className="hash break muted">{r.hash}</p>}
         </div>
       </div>
     );
   }
   const h = r.holder;
+  const pdfSrc = r.published
+    ? `${import.meta.env.VITE_API_URL || "/api"}/public/verify/${r.certificateId}/pdf`
+    : null;
   return (
     <div className={`result ${cls}`}>
       <div className="result-head"><div className="mark">{icon}</div><div><h2>{title}</h2><p>{sub}</p></div></div>
@@ -136,11 +139,10 @@ function Result({ r }) {
         )}
         {!r.published && <Notice title="Details not published">The university has not published the holder's details for this certificate. The blockchain status above is still authoritative.</Notice>}
       </div>
-      <div className="result-body" style={r.versions.length <= 1 ? { gridTemplateColumns: "1fr" } : undefined}>
+      <div className="result-body" style={{ gridTemplateColumns: "1fr" }}>
         <div>
           <h3>Certificate</h3>
           <dl className="facts">
-            <dt>Certificate ID</dt><dd>{r.certificateId}</dd>
             <dt>Status</dt><dd><StatusBadge status={r.status} /></dd>
             {h && <><dt>Name</dt><dd>{h.fullName}</dd></>}
             {h && <><dt>Student ID</dt><dd>{h.studentId}</dd></>}
@@ -151,30 +153,16 @@ function Result({ r }) {
             <dt>Issued</dt><dd>{fmtDate(r.issuedAt)}</dd>
             <dt>University</dt><dd>{r.university}</dd>
           </dl>
-          {r.published && (
-            <a className="btn btn-quiet" style={{ marginTop: 16 }} href={`${import.meta.env.VITE_API_URL || "/api"}/public/verify/${r.certificateId}/pdf`} target="_blank" rel="noopener noreferrer">
-              <FileText size={17} /> Open certificate PDF
-            </a>
-          )}
         </div>
-        {r.versions.length > 1 && (
-          <div>
-            <h3>Version history</h3>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Version</th><th>Certificate ID</th><th>Status</th><th>Issued</th></tr></thead>
-                <tbody>
-                  {r.versions.map((v, i) => (
-                    <tr key={v.certNo} style={v.current ? { background: "var(--ink-soft)" } : undefined}>
-                      <td>v{i + 1}</td>
-                      <td>{v.current ? <strong>{v.certificateId}</strong> : <Link to={`/verify/${v.certificateId}`}>{v.certificateId}</Link>}</td>
-                      <td><StatusBadge status={v.status} /></td>
-                      <td>{fmtDate(v.issuedAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {pdfSrc && (
+          <div style={{ marginTop: 20 }}>
+            <h3>Certificate PDF</h3>
+            <div className="cert-frame" style={{ marginTop: 10 }}>
+              <iframe title={`Certificate ${r.certificateId}`} src={pdfSrc} />
             </div>
+            <a className="btn btn-quiet" style={{ marginTop: 10 }} href={pdfSrc} target="_blank" rel="noopener noreferrer">
+              <FileText size={17} /> Open in new tab
+            </a>
           </div>
         )}
       </div>

@@ -13,13 +13,13 @@ export default function Home() {
   const submit = (e) => {
     e.preventDefault();
     const label = parseCertId(id);
-    if (!label) return setErr("Enter a Certificate ID (DIU-000124), Student ID, or Email.");
+    if (!label) return setErr("Enter a Student ID or Email.");
     nav(`/verify/${encodeURIComponent(label)}`);
   };
 
   return (
     <main id="main">
-      <Seo path="/" description="Verify Daffodil International University academic certificates on the blockchain using the Certificate ID or QR code." />
+      <Seo path="/" description="Verify Daffodil International University academic certificates on the blockchain using Student ID or QR code." />
       <section className="hero">
         <div className="container hero-grid">
           <div>
@@ -42,10 +42,10 @@ export default function Home() {
           <form className="verify-card" onSubmit={submit} aria-labelledby="verify-title">
             <Guilloche />
             <h2 id="verify-title">Verify a certificate</h2>
-            <p className="muted" style={{ marginBottom: 0 }}>Type the Certificate ID, Student ID, or DIU email.</p>
+            <p className="muted" style={{ marginBottom: 0 }}>Type the Student ID or DIU email.</p>
             <div className="verify-input">
-              <label htmlFor="cert-id" className="sr-only">Certificate ID, Student ID, or Email</label>
-              <input id="cert-id" type="text" inputMode="text" autoComplete="off" placeholder="DIU-000124 or Student ID"
+              <label htmlFor="cert-id" className="sr-only">Student ID or Email</label>
+              <input id="cert-id" type="text" inputMode="text" autoComplete="off" placeholder="Student ID or Email"
                 value={id} onChange={(e) => { setId(e.target.value); setErr(""); }} aria-invalid={!!err} aria-describedby="cert-id-err" />
               <button className="btn btn-lg" type="submit"><Search size={18} /> Verify</button>
             </div>

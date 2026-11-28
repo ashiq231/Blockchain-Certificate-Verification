@@ -29,7 +29,7 @@ export default function Resolution() {
   return (
     <>
       <div className="page-head">
-        <div><h1>Resolution</h1><p>Find any student's certificate by e-mail, certificate ID or student ID. Turn its status off to hide it from the student.</p></div>
+        <div><h1>Revocation</h1><p>Find any student's certificate by e-mail, certificate ID or student ID. Turn its status off to hide it from the student.</p></div>
       </div>
       <form className="search-bar" onSubmit={search} role="search">
         <label htmlFor="q" className="sr-only">Search</label>
@@ -78,6 +78,7 @@ function CertDrawer({ id, onClose, onChanged }) {
   const [msg, setMsg] = useState(null);
   const [reason, setReason] = useState("");
   const [revoking, setRevoking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => api(`/admin/certificates/${id}`).then(setD).catch((e) => setMsg({ type: "error", text: e.message }));
   useEffect(() => {
@@ -90,12 +91,22 @@ function CertDrawer({ id, onClose, onChanged }) {
   }, [id]); // eslint-disable-line
 
   const revoke = async () => {
-    if (reason.trim().length < 5) return setMsg({ type: "error", text: "Give a reason (at least 5 characters). It is stored on the blockchain." });
+    const clean = reason.trim();
+    if (clean.length < 5) return setMsg({ type: "error", text: "Give a reason (at least 5 characters). It is stored on the blockchain." });
+    setSubmitting(true);
+    setMsg(null);
     try {
-      const res = await api(`/admin/certificates/${id}/revoke`, { method: "POST", body: { reason: reason.trim() } });
+      const res = await api(`/admin/certificates/${id}/revoke`, { method: "POST", body: { reason: clean } });
       setMsg({ type: "ok", text: res.reconciled ? "State synchronized: Certificate confirmed REVOKED on blockchain." : "Certificate revoked on the blockchain." });
-      setRevoking(false); load(); onChanged();
-    } catch (e) { setMsg({ type: "error", text: e.message }); }
+      setRevoking(false);
+      setReason("");
+      await load();
+      onChanged();
+    } catch (e) {
+      setMsg({ type: "error", text: e.message });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const reconcile = async () => {
@@ -150,12 +161,31 @@ function CertDrawer({ id, onClose, onChanged }) {
                 {c.revoke_reason && <><dt>Revoked</dt><dd>{fmtDate(c.revoked_at, true)} — {c.revoke_reason}</dd></>}
               </dl>
               {(c.status === "VALID" || (d.onchain && d.onchain.status === "VALID")) && (revoking ? (
-                <div className="panel stack">
-                  <div className="field"><label htmlFor="rr">Reason for revoking (public, stored on-chain)</label><input id="rr" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></div>
-                  <div className="row"><button className="btn btn-danger" onClick={revoke}>Revoke permanently</button><button className="btn btn-quiet" onClick={() => setRevoking(false)}>Cancel</button></div>
+                <div className="panel stack" style={{ border: "1px solid var(--alert)" }}>
+                  {msg && <Notice type={msg.type}>{msg.text}</Notice>}
+                  <div className="field">
+                    <label htmlFor="rr">Reason for revoking (public, stored on-chain)</label>
+                    <input
+                      id="rr"
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="e.g. Forged documents or disciplinary action"
+                      maxLength={200}
+                      disabled={submitting}
+                      autoFocus
+                    />
+                  </div>
+                  <div className="row">
+                    <button className="btn btn-danger" onClick={revoke} disabled={submitting || reason.trim().length < 5}>
+                      {submitting ? "Revoking on Blockchain…" : "Revoke permanently"}
+                    </button>
+                    <button className="btn btn-quiet" onClick={() => { setRevoking(false); setMsg(null); }} disabled={submitting}>
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <button className="btn btn-quiet" onClick={() => setRevoking(true)}>Revoke this certificate…</button>
+                <button className="btn btn-quiet" onClick={() => { setRevoking(true); setMsg(null); }}>Revoke this certificate…</button>
               ))}
             </>
           )}
