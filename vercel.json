@@ -5,7 +5,7 @@
   "buildCommand": "npm run build:vercel",
   "outputDirectory": "frontend/dist",
   "functions": {
-    "api/index.js": { "includeFiles": "backend/src/blockchain/**" }
+    "api/index.js": { "includeFiles": "backend/{assets,src/blockchain}/**" }
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
