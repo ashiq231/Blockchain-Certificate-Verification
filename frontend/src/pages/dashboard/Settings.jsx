@@ -32,10 +32,7 @@ export default function Settings() {
             <span className="track" />
           </label>
         </div>
-        <div className="setting">
-          <div><strong>Policies</strong><div className="muted small">How your data is used and the rules of the service.</div></div>
-          <div className="row"><Link to="/privacy">Privacy policy</Link><Link to="/terms">Terms and conditions</Link></div>
-        </div>
+
         <form className="setting" onSubmit={changePw}>
           <div style={{ flex: 1 }}>
             <strong>Change password</strong>

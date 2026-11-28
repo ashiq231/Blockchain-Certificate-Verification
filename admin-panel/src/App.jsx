@@ -21,7 +21,7 @@ export default function App() {
 function Shell() {
   const { admin, signOut } = useAdmin();
   const [counts, setCounts] = useState({ pendingNew: 0, pendingModify: 0 });
-  const refreshCounts = () => api("/admin/stats").then((s) => setCounts(s.requests)).catch(() => {});
+  const refreshCounts = () => api("/admin/stats").then((s) => setCounts(s.requests)).catch(() => { });
   useEffect(() => { refreshCounts(); }, []);
 
   return (
@@ -53,7 +53,7 @@ function Shell() {
             <NavLink to="/requests/new"><FilePlus2 size={17} /> New requests {counts.pendingNew > 0 && <span className="count">{counts.pendingNew}</span>}</NavLink>
             <NavLink to="/requests/modify"><FilePen size={17} /> Modify requests {counts.pendingModify > 0 && <span className="count">{counts.pendingModify}</span>}</NavLink>
           </div>
-          <NavLink to="/resolution"><SearchCheck size={18} /> Revocation</NavLink>
+          <NavLink to="/resolution"><SearchCheck size={18} /> Resolution</NavLink>
           <NavLink to="/issuers"><ShieldCheck size={18} /> Issuers</NavLink>
           <NavLink to="/audit-logs"><History size={18} /> Audit trail</NavLink>
         </nav>

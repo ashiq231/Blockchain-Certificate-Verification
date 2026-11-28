@@ -95,7 +95,7 @@ export default function Issue() {
   return (
     <>
       <div className="page-head">
-        <div><h1>Issue / Report</h1><p>Request a correction to {cert.certificateId}. Choose what is wrong on the left.</p></div>
+        <div><h1>Issue / Report</h1><p>Request a correction to {cert.studentId}. Choose what is wrong on the left.</p></div>
       </div>
       {msg && <div style={{ marginBottom: 16 }}><Notice type={msg.type}>{msg.text}</Notice></div>}
 
@@ -182,18 +182,6 @@ export default function Issue() {
         </div>
       )}
 
-      {requests.filter((r) => r.status !== "PENDING").length > 0 && (
-        <div className="panel" style={{ marginTop: 22 }}>
-          <h3>Previous correction requests</h3>
-          {requests.filter((r) => r.status !== "PENDING").map((r) => (
-            <div key={r.id} style={{ borderTop: "1px solid var(--line)", paddingTop: 14, marginTop: 14 }}>
-              <div className="row"><StatusBadge status={r.status} /><span className="muted small">{fmtDate(r.created_at, true)}</span></div>
-              <ChangeTable r={r} deptName={deptName} />
-              {r.admin_note && <p className="small" style={{ marginTop: 8 }}>Registrar note: {r.admin_note}</p>}
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
 }

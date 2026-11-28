@@ -29,11 +29,11 @@ export default function Resolution() {
   return (
     <>
       <div className="page-head">
-        <div><h1>Revocation</h1><p>Find any student's certificate by e-mail, certificate ID or student ID. Turn its status off to hide it from the student.</p></div>
+        <div><h1>Resolution</h1><p>Find any student's certificate by e-mail, certificate ID or student ID. Turn its status off to hide it from the student.</p></div>
       </div>
       <form className="search-bar" onSubmit={search} role="search">
         <label htmlFor="q" className="sr-only">Search</label>
-        <input id="q" type="search" placeholder="e-mail, DIU-000012 or 221-15-1234" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id="q" type="search" placeholder="Student ID or Certificate ID or Email" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn btn-lg"><Search size={18} /> Search</button>
       </form>
       <div style={{ marginTop: 18 }}>
@@ -84,7 +84,7 @@ function CertDrawer({ id, onClose, onChanged }) {
   useEffect(() => {
     load();
     let u = "";
-    pdfUrl(`/admin/certificates/${id}/pdf`).then((x) => { u = x; setUrl(x); }).catch(() => {});
+    pdfUrl(`/admin/certificates/${id}/pdf`).then((x) => { u = x; setUrl(x); }).catch(() => { });
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); if (u) URL.revokeObjectURL(u); };
