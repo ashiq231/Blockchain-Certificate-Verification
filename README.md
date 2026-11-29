@@ -11,12 +11,23 @@
 [![Hardhat](https://img.shields.io/badge/Hardhat-Built-FFF100?logo=ethereum&logoColor=black)](https://hardhat.org/)
 [![IPFS Pinata](https://img.shields.io/badge/IPFS-Pinata-E11D48?logo=ipfs&logoColor=white)](https://pinata.cloud/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_%26_Auth-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
-[![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)](https://vercel.com/)
-[![Render](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=white)](https://render.com/)
+[![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)](https://blockchain-certificate-verification-self.vercel.app/)
+[![Render](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=white)](https://blockchain-certificate-verification-2rma.onrender.com)
 
 <br/>
 
 > **DIU CertChain** is an enterprise-grade, decentralized academic certificate management ecosystem. It empowers students to apply for graduation certificates and corrections, allows university authorities to review and issue credentials through an **integrated registrar admin panel (`/superadmin`)**, and anchors cryptographic fingerprints onto the Ethereum blockchain with decentralized IPFS storage.
+
+<br/>
+
+### 🌐 Live Production Links
+| Service | Live URL | Description |
+|---|---|---|
+| **🎓 Public & Student Portal** | [https://blockchain-certificate-verification-self.vercel.app/](https://blockchain-certificate-verification-self.vercel.app/) | Verification, Student Login, Registration & Certificate Application |
+| **🔐 Registrar Admin Panel** | [https://blockchain-certificate-verification-self.vercel.app/superadmin](https://blockchain-certificate-verification-self.vercel.app/superadmin) | Review applications, Approve, Issue & Revoke certificates |
+| **⚙️ Backend REST API (Render)** | [https://blockchain-certificate-verification-2rma.onrender.com](https://blockchain-certificate-verification-2rma.onrender.com) | Live Express Gateway, IPFS Pinning & Blockchain Attestation |
+
+<br/>
 
 [Quick Start](#-quick-start) •
 [Architecture](#-system-architecture) •
@@ -271,8 +282,8 @@ npm run dev
 ```
 
 Open in your browser:
-- **Public & Student Portal:** [http://localhost:5173](http://localhost:5173)
-- **Registrar Admin Panel:** [http://localhost:5173/superadmin](http://localhost:5173/superadmin) (or `/admin`)
+- **Live Public & Student Portal:** [https://blockchain-certificate-verification-self.vercel.app/](https://blockchain-certificate-verification-self.vercel.app/) *(Local Dev: `http://localhost:5173`)*
+- **Live Registrar Admin Panel:** [https://blockchain-certificate-verification-self.vercel.app/superadmin](https://blockchain-certificate-verification-self.vercel.app/superadmin) *(Local Dev: `http://localhost:5173/superadmin`)*
 
 ---
 
@@ -291,7 +302,8 @@ cp .env.example .env
 npm run dev
 ```
 
-Backend API will be running on [http://localhost:4000](http://localhost:4000).
+- **Live Backend API (Render):** [https://blockchain-certificate-verification-2rma.onrender.com](https://blockchain-certificate-verification-2rma.onrender.com)
+- *(Local Dev URL: `http://localhost:4000`)*
 
 ---
 
@@ -323,12 +335,12 @@ Run the entire ecosystem (Blockchain, Backend, Frontend, Gateway) in isolated co
 docker compose up -d --build
 
 # Create initial administrator account
-docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "YourStrongPassword123!" "Registrar Office"
+docker compose exec backend node scripts/create-admin.js admin@diu.edu.bd "<SECURE_ADMIN_PASSWORD>" "Registrar Office"
 ```
 
 Access services:
-- **Web Portal:** [http://localhost:8080](http://localhost:8080)
-- **Admin Panel:** [http://localhost:8080/superadmin](http://localhost:8080/superadmin)
+- **Live Web Portal:** [https://blockchain-certificate-verification-self.vercel.app/](https://blockchain-certificate-verification-self.vercel.app/) *(Local Docker: `http://localhost:8080`)*
+- **Live Admin Panel:** [https://blockchain-certificate-verification-self.vercel.app/superadmin](https://blockchain-certificate-verification-self.vercel.app/superadmin) *(Local Docker: `http://localhost:8080/superadmin`)*
 
 ---
 
@@ -341,8 +353,8 @@ Access services:
 4. Configure **Environment Variables** in Vercel:
    - `VITE_SUPABASE_URL`: Your Supabase Project URL (`https://xyz.supabase.co`)
    - `VITE_SUPABASE_ANON_KEY`: Your Supabase Anonymous Public Key
-   - `VITE_API_URL`: Your backend API URL (e.g. `https://your-backend.onrender.com/api` or `/api`)
-   - `VITE_SITE_URL`: Your frontend Vercel URL (`https://your-project.vercel.app`)
+   - `VITE_API_URL`: `https://blockchain-certificate-verification-2rma.onrender.com/api`
+   - `VITE_SITE_URL`: `https://blockchain-certificate-verification-self.vercel.app`
 5. Click **Deploy**. Vercel will build the SPA and route all paths (including `/superadmin/*`) smoothly.
 
 ### Backend Deployment on Render
@@ -362,12 +374,12 @@ Access services:
 
 ### Frontend (`frontend/.env` or Vercel Environment)
 
-| Variable | Description | Example |
+| Variable | Description | Example / Recommended |
 |---|---|---|
 | `VITE_SUPABASE_URL` | Supabase Project API URL | `https://xyz.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Public Supabase Anonymous Key | `eyJhbGciOi...` |
-| `VITE_API_URL` | Backend Gateway URL (or `/api` if proxied) | `https://your-backend.onrender.com/api` |
-| `VITE_SITE_URL` | Production website base URL | `https://your-app.vercel.app` |
+| `VITE_API_URL` | Backend Gateway URL | `https://blockchain-certificate-verification-2rma.onrender.com/api` |
+| `VITE_SITE_URL` | Production website base URL | `https://blockchain-certificate-verification-self.vercel.app` |
 
 ### Backend (`backend/.env` or Render Environment)
 
@@ -380,13 +392,13 @@ Access services:
 | `ALLOWED_EMAIL_DOMAINS` | Permitted institutional domains | `diu.edu.bd` |
 | `IPFS_MODE` | Storage engine (`pinata` or `local`) | `pinata` |
 | `PINATA_JWT` | Pinata API JWT Bearer token | `eyJhbGci...` |
-| `CHAIN_RPC_URL` | Blockchain RPC URL | `https://ethereum-sepolia-rpc.publicnode.com` (or local) |
+| `CHAIN_RPC_URL` | Blockchain RPC URL | `https://ethereum-sepolia-rpc.publicnode.com` (or local RPC) |
 | `CHAIN_ID` | EVM Chain ID | `11155111` (Sepolia) or `31337` (Cloud/Local) |
 | `CHAIN_NAME` | Display name of the network | `Ethereum Sepolia` |
 | `ISSUER_PRIVATE_KEY` | 0x-prefixed 32-byte wallet private key | `0x1234...` |
 | `CONTRACT_ADDRESS` | Deployed Smart Contract address | `0xYourContractAddress...` |
 | `CHAIN_AUTO_DEPLOY` | Auto-deploy contract if not found | `true` |
-| `CORS_ORIGINS` | Permitted origins (comma-separated) | `https://your-app.vercel.app,http://localhost:5173` |
+| `CORS_ORIGINS` | Permitted origins (comma-separated) | `https://blockchain-certificate-verification-self.vercel.app` |
 
 ---
 
@@ -397,7 +409,7 @@ Run the following script to create or promote an admin account:
 
 ```bash
 cd backend
-node scripts/create-admin.js admin@diu.edu.bd "StrongPassword123!" "Registrar Office"
+node scripts/create-admin.js admin@diu.edu.bd "<SECURE_ADMIN_PASSWORD>" "Registrar Office"
 ```
 
 > **Security Highlight:** The admin session is completely segregated from student sessions using an isolated localStorage key (`diu-certchain-admin`). An administrator and student can test simultaneously on the same browser without cookie or session contamination.
