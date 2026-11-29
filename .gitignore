@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+data/
+backend/blockchain/artifacts/
+backend/blockchain/cache/
+backend/blockchain/typechain-types/
+backend/blockchain/coverage/
+.DS_Store
+Thumbs.db
